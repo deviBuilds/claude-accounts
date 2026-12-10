@@ -327,6 +327,21 @@ class Profiles:
         atomic_json(directory / 'manifest.json', {**metadata, 'savedAt': time.time()})
         return snapshot
 
+    def snapshot_with_history(self, metadata, index):
+        """Finish a saved login with history ready on its first Desktop launch.
+
+        Callers have already stopped Desktop and verified the login. Include the
+        new account in the merge before publishing its association; otherwise a
+        first-time login stays empty until a later account switch.
+        """
+        snapshot = self.snapshot(metadata)
+        # Retain the old association as a history source when changing a login.
+        # The additional profile is only a merge destination, never a new label.
+        additional = [{**metadata, 'snapshot': snapshot}]
+        self.merge_code(self.snapshot_path(snapshot) / 'data', index, additional)
+        self.merge_code(self.root, index, additional)
+        return snapshot
+
     def save(self, name, dry=False):
         self.check()
         expected = self.verified_label(name)
@@ -346,7 +361,7 @@ class Profiles:
             stopped = True
             if desktop_account(self.root) != expected['account']:
                 raise RuntimeError('Desktop account changed while quitting; no profile saved.')
-            snapshot = self.snapshot(expected)
+            snapshot = self.snapshot_with_history(expected, index)
             index['profiles'][name] = {**expected, 'snapshot': snapshot}
             index.pop('pendingLogin', None)
             atomic_json(self.index_path, index)
@@ -355,13 +370,14 @@ class Profiles:
             if running and stopped:
                 open_app()
 
-    def merge_code(self, target, index):
+    def merge_code(self, target, index, additional=()):
         relative = Path('claude-code-sessions')
-        accounts = {(p['account'], p['organization']) for p in index['profiles'].values() if p.get('organization')}
+        profiles = list(index['profiles'].values()) + list(additional)
+        accounts = {(p['account'], p['organization']) for p in profiles if p.get('organization')}
         sources = [self.root / relative]
-        sources += [self.snapshot_path(p['snapshot']) / 'data' / relative for p in index['profiles'].values()]
+        sources += [self.snapshot_path(p['snapshot']) / 'data' / relative for p in profiles]
         # Desktop-only accounts may not have an organization until Code is opened.
-        for profile in index['profiles'].values():
+        for profile in profiles:
             if profile.get('organization'):
                 continue
             organizations = set()

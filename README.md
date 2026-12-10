@@ -280,7 +280,8 @@ only the source ZIP or generated executable/installer**, never these local
 directories or a copied home directory.
 Snapshot restore is for the same Mac and Keychain. Old snapshots are retained and
 can occupy disk space. Switches briefly stop Desktop and its running sessions.
-Local Code history is merged; server-side chats remain owned by their original
+Local Code history is merged when a Desktop login is saved, including its first
+setup, and when switching accounts; server-side chats remain owned by their original
 account. Changing accounts does not transfer those cloud conversations.
 
 This is an independent local helper, not an official Anthropic product. Desktop's

@@ -88,6 +88,25 @@ class DesktopOnlyTests(OnboardingTests):
         self.manager.switch('d')
         self.assertEqual((self.manager.root/'identity').read_text(),'d-id')
 
+    def test_desktop_only_finish_merges_history_when_code_has_identified_organization(self):
+        self.ids = {'a': ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', '11111111-1111-1111-1111-111111111111', 'a@example.test'),
+                    'd': ('dddddddd-dddd-dddd-dddd-dddddddddddd', '22222222-2222-2222-2222-222222222222', 'd@example.test')}
+        self.login('a')
+        source = self.manager.root / 'claude-code-sessions' / self.ids['a'][0] / self.ids['a'][1]
+        source.mkdir(parents=True)
+        (source / 'local_existing.json').write_text('{"sessionId":"existing"}')
+        self.manager.identity = lambda _: self.fail('No CLI required')
+        ob.finish_desktop(self.manager, 'a')
+        ob.create_desktop(self.manager, 'd')
+        ob.prepare_desktop(self.manager, 'd')
+        self.login('d')
+        (self.manager.root / 'claude-code-sessions' / self.ids['d'][0] / self.ids['d'][1]).mkdir(parents=True)
+        ob.finish_desktop(self.manager, 'd')
+        saved = self.manager.snapshot_path(self.manager.index()['profiles']['d']['snapshot']) / 'data'
+        for base in (self.manager.root, saved):
+            file = base / 'claude-code-sessions' / self.ids['d'][0] / self.ids['d'][1] / 'local_existing.json'
+            self.assertTrue(file.is_file())
+
     def test_desktop_only_wrong_account_and_missing_login_preserve_saved_profile(self):
         ob.finish_desktop(self.manager,'a')
         original=self.manager.index()

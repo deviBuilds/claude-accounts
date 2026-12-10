@@ -79,6 +79,23 @@ class OnboardingTests(unittest.TestCase):
         self.manager.switch('d')
         self.assertEqual((self.manager.root / 'Cookies').read_text(), 'encrypted fixture for d')
 
+    def test_first_onboarding_finish_has_existing_code_history_without_another_switch(self):
+        self.ids = {'a': ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', '11111111-1111-1111-1111-111111111111', 'a@example.test'),
+                    'd': ('dddddddd-dddd-dddd-dddd-dddddddddddd', '22222222-2222-2222-2222-222222222222', 'd@example.test')}
+        self.login('a')
+        source = self.manager.root / 'claude-code-sessions' / self.ids['a'][0] / self.ids['a'][1]
+        source.mkdir(parents=True)
+        (source / 'local_existing.json').write_text('{"sessionId":"existing"}')
+        ob.create(self.manager, 'd')
+        ob.prepare(self.manager, 'd')
+        self.login('d')
+        ob.finish(self.manager, 'd')
+        saved = self.manager.snapshot_path(self.manager.index()['profiles']['d']['snapshot']) / 'data'
+        for base in (self.manager.root, saved):
+            file = base / 'claude-code-sessions' / self.ids['d'][0] / self.ids['d'][1] / 'local_existing.json'
+            self.assertEqual(json.loads(file.read_text()), {'sessionId': 'existing'})
+        self.assertFalse(ob.progress_path(self.manager, 'd').exists())
+
     def test_wrong_desktop_and_changed_cli_are_rejected(self):
         ob.create(self.manager, 'd')
         ob.prepare(self.manager, 'd')

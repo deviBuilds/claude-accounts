@@ -208,7 +208,7 @@ def finish_desktop(manager, label):
         # CLI OAuth and an organization ID are not required to preserve this login.
         metadata = {**(saved or {}), 'account': account, 'organization': (saved or {}).get('organization'),
                     'email': (saved or {}).get('email'), 'desktopOnly': True}
-        snapshot = manager.snapshot(metadata)
+        snapshot = manager.snapshot_with_history(metadata, index)
         index['profiles'][label] = {**metadata, 'snapshot': snapshot}
         index.pop('pendingLogin', None)
         dp.atomic_json(manager.index_path, index)

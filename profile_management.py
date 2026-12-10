@@ -141,7 +141,7 @@ def finish_desktop_change(manager, label):
         for known in candidates(index) + list(verified_identities(manager).values()):
             if known.get('account') == account:
                 metadata.update({k: known.get(k) for k in ('account', 'organization', 'email')})
-        snapshot = manager.snapshot(metadata)
+        snapshot = manager.snapshot_with_history(metadata, index)
         remember(index, label, index['profiles'].get(label))
         index['profiles'][label] = {**metadata, 'snapshot': snapshot}
         index.pop('pendingLogin', None)

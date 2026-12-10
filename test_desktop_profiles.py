@@ -194,6 +194,39 @@ class ProfileTests(unittest.TestCase):
         self.set_account('b')
         self.manager.save('b')
 
+    def test_first_save_merges_history_into_new_account_and_snapshot(self):
+        self.entry('c', 'local_shared.json', '{"sessionId":"shared"}', 100)
+        self.entry('c', 'scheduled-tasks.json', '{"privateSchedule":true}', 100)
+        self.manager.save('c')
+        self.manager.switch('b', login=True)
+        source_snapshot = self.manager.index()['profiles']['c']['snapshot']
+        self.set_account('b')
+        self.entry('b', 'local_new.json', '{"sessionId":"new"}', 200)
+        self.entry('b', 'scheduled-tasks.json', '{"ownSchedule":true}', 200)
+        cookies_before = (self.root / 'Cookies').read_bytes()
+        self.manager.save('b')
+        saved = self.manager.snapshot_path(self.manager.index()['profiles']['b']['snapshot']) / 'data'
+        for base in (self.root, saved):
+            directory = base / 'claude-code-sessions' / self.ids['b'][0] / self.ids['b'][1]
+            self.assertEqual({p.name for p in directory.glob('local_*.json')}, {'local_shared.json', 'local_new.json'})
+            self.assertEqual((directory / 'scheduled-tasks.json').read_text(), '{"ownSchedule":true}')
+            self.assertEqual((base / 'Cookies').read_bytes(), cookies_before)
+            self.assertEqual(self.account(base), self.ids['b'][0])
+        self.assertEqual(self.manager.index()['profiles']['c']['snapshot'], source_snapshot)
+        old_source = self.manager.snapshot_path(source_snapshot) / 'data' / 'claude-code-sessions' / self.ids['c'][0] / self.ids['c'][1]
+        self.assertFalse((old_source / 'local_new.json').exists())
+
+    def test_failed_history_merge_does_not_publish_new_profile(self):
+        self.manager.save('c')
+        self.manager.switch('b', login=True)
+        self.set_account('b')
+        before = self.manager.index()
+        with patch.object(self.manager, 'merge_code', side_effect=OSError('disk full')):
+            with self.assertRaises(OSError):
+                self.manager.save('b')
+        self.assertEqual(self.manager.index(), before)
+        self.assertEqual(self.account(self.root), self.ids['b'][0])
+
     def test_wrong_label_and_dry_run_leave_profile_untouched(self):
         with self.assertRaisesRegex(RuntimeError, 'not signed in'):
             self.manager.save('b')

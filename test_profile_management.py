@@ -156,6 +156,20 @@ class ManagementTests(unittest.TestCase):
         self.assertNotIn('pendingLogin', index)
         self.assertEqual(self.identities['a'][2], 'a@example.test')
 
+    def test_changed_desktop_login_keeps_history_from_replaced_association(self):
+        self.sign_desktop('a')
+        directory = self.manager.root / 'claude-code-sessions' / self.identities['a'][0] / self.identities['a'][1]
+        directory.mkdir(parents=True, exist_ok=True)
+        (directory / 'local_unique.json').write_text('{"sessionId":"old-account-session"}')
+        self.manager.save('a')
+        pm.begin_desktop_change(self.manager, 'a')
+        self.sign_desktop('c')
+        pm.finish_desktop_change(self.manager, 'a')
+        saved = self.manager.snapshot_path(self.manager.index()['profiles']['a']['snapshot']) / 'data'
+        for base in (self.manager.root, saved):
+            file = base / 'claude-code-sessions' / self.identities['c'][0] / self.identities['c'][1] / 'local_unique.json'
+            self.assertEqual(json.loads(file.read_text()), {'sessionId': 'old-account-session'})
+
     def test_desktop_to_cli_requires_the_chosen_cli_identity(self):
         pm.begin_desktop_change(self.manager, 'a', cli_target=True)
         self.sign_desktop('c')
